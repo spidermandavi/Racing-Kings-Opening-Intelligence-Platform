@@ -249,6 +249,7 @@ class FairyStockfishClient {
     fen: string,
     settings: EngineSettings,
     onInfo?: (lines: EnginePvLine[]) => void,
+    bypassCache = false,
   ): Promise<EngineAnalysis> {
     assertSettings(settings);
     const rootSide = rootSideFromFen(fen);
@@ -268,8 +269,10 @@ class FairyStockfishClient {
       engine: this.version,
       settings,
     });
-    const cached = await readEngineCache(key);
-    if (cached) return { ...cached, positionFen: fen, cached: true };
+    if (!bypassCache) {
+      const cached = await readEngineCache(key);
+      if (cached) return { ...cached, positionFen: fen, cached: true };
+    }
 
     return new Promise((resolve, reject) => {
       const search: ActiveSearch = {
