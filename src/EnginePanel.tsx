@@ -158,7 +158,7 @@ export function EnginePanel({ position, disabled = false, onPlayMove }: Props) {
 
       <div className="engine-run-row">
         <button className="button primary run-engine" disabled={disabled || status === 'loading' || status === 'analysing' || status === 'stopping'} onClick={() => void analyse(Boolean(analysis))}>
-          {analysis ? 'Reanalyse position' : 'Analyse position'}
+          {analysis ? 'Reanalyse · bypass cache' : 'Analyse position'}
         </button>
         <button className="button secondary" disabled={status !== 'loading' && status !== 'analysing'} onClick={stop}>Stop</button>
         <span className="engine-position">{position.turn === 'white' ? 'White' : 'Black'} to move</span>
