@@ -156,6 +156,7 @@ export async function listCloudRepertoireLines(repertoireId: string): Promise<Cl
     .select('id,fen,label,created_at')
     .eq('repertoire_id', repertoireId)
     .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: true })
     .limit(200);
   if (error) throw error;
   return (data ?? []) as CloudRepertoireLine[];
@@ -169,13 +170,13 @@ export async function addPositionToCloudRepertoire(
 ): Promise<void> {
   const { error } = await requireClient()
     .from('repertoire_lines')
-    .insert({
+    .upsert({
       repertoire_id: repertoireId,
       position_key: positionCacheKey(fen),
       fen,
       moves_uci: moves,
       label: label.trim().slice(0, 120) || null,
-    });
+    }, { onConflict: 'repertoire_id,position_key', ignoreDuplicates: true });
   if (error) throw error;
 }
 
