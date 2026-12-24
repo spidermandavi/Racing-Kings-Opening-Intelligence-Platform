@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { EnginePanel } from './EnginePanel';
 import { AppErrorBoundary } from './AppErrorBoundary';
 import { AuthPanel } from './AuthPanel';
+import { RepertoirePanel } from './RepertoirePanel';
 import { useSupabaseAuth } from './useSupabaseAuth';
 import { positionCacheKey } from './engineProtocol';
 import { cacheExplorerSnapshot, deleteCloudSavedPosition, listCloudSavedPositions, upsertCloudSavedPosition } from './supabaseData';
@@ -67,7 +68,8 @@ function App() {
   const targets = selected ? getLegalDestinations(position, selected) : [];
   const outcome = position.outcome();
   const gamesAtPosition = data ? gameCount(data) : 0;
-  const moveSequence = history.slice(1, historyIndex + 1).map((step) => step.uci).join(' ');
+  const currentMoves = history.slice(1, historyIndex + 1).map((step) => step.uci);
+  const moveSequence = currentMoves.join(' ');
   const lichessUrl = `https://lichess.org/analysis/racingKings/${fen.replaceAll(' ', '_')}`;
 
   useEffect(() => {
@@ -442,6 +444,7 @@ function App() {
             </div>)}
           </div>}
         </section>
+        <RepertoirePanel userId={auth.user?.id ?? null} fen={fen} moves={currentMoves} />
         <footer><span>Racing Kings Opening Intelligence</span><span>Statistics: Lichess Opening Explorer · Rules: chessops</span></footer>
       </main>
     </div>
