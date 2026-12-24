@@ -4,6 +4,7 @@ import { EnginePanel } from './EnginePanel';
 import { AppErrorBoundary } from './AppErrorBoundary';
 import { AuthPanel } from './AuthPanel';
 import { RepertoirePanel } from './RepertoirePanel';
+import { OpeningDiscoveryPanel } from './OpeningDiscoveryPanel';
 import { useSupabaseAuth } from './useSupabaseAuth';
 import { positionCacheKey } from './engineProtocol';
 import { deleteCloudSavedPosition, listCloudSavedPositions, upsertCloudSavedPosition } from './supabaseData';
@@ -434,6 +435,7 @@ function App() {
         </div>
 
         <EnginePanel position={position} disabled={Boolean(outcome)} onPlayMove={playMove} userId={auth.user?.id ?? null} />
+        <OpeningDiscoveryPanel userId={auth.user?.id ?? null} rootFen={fen} />
 
         <section className="panel saved-panel">
           <button className="saved-toggle" onClick={() => setShowSaved((value) => !value)} aria-expanded={showSaved}>
