@@ -4,7 +4,7 @@ const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL?.trim() || 'https://fxjkr
 const publishableKey = (
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
   import.meta.env.VITE_SUPABASE_ANON_KEY ??
-  ''
+  'sb_publishable_7_PfRa5Ednj67yMmRSbplg_jiKckw7i'
 ).trim();
 
 const looksConfigured =
