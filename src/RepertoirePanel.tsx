@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   addPositionToCloudRepertoire,
   createCloudRepertoire,
@@ -46,7 +46,7 @@ export function RepertoirePanel({ userId, fen, moves }: Props) {
     return () => { active = false; };
   }, [userId]);
 
-  async function createRepertoire(event: React.FormEvent<HTMLFormElement>) {
+  async function createRepertoire(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!userId) return;
     setLoading(true);
