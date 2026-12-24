@@ -1,6 +1,5 @@
 import type { EngineAnalysis } from './engineProtocol';
 import { positionCacheKey } from './engineProtocol';
-import type { ExplorerFilters, ExplorerResponse } from './lichessExplorer';
 import { supabase } from './supabaseClient';
 
 export type CloudSavedPosition = {
@@ -56,33 +55,6 @@ export async function deleteCloudSavedPosition(userId: string, id: string): Prom
   if (error) throw error;
 }
 
-export async function cacheExplorerSnapshot(
-  fen: string,
-  filters: ExplorerFilters,
-  response: ExplorerResponse,
-): Promise<void> {
-  const normalized = {
-    ratings: [...filters.ratings].sort((a, b) => a - b),
-    speeds: [...filters.speeds].sort(),
-    since: filters.since || null,
-    until: filters.until || null,
-  };
-  const filterKey = JSON.stringify(normalized);
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
-
-  const { error } = await requireClient()
-    .from('position_snapshots')
-    .upsert({
-      position_key: positionCacheKey(fen),
-      filter_key: filterKey,
-      filters: normalized,
-      explorer_payload: response,
-      fetched_at: now.toISOString(),
-      expires_at: expiresAt.toISOString(),
-    }, { onConflict: 'position_key,filter_key', ignoreDuplicates: true });
-  if (error) throw error;
-}
 
 export async function saveCloudEngineAnalysis(
   userId: string,
