@@ -16,6 +16,11 @@ alter table public.opening_findings
   add column if not exists job_id uuid references public.analysis_jobs (id) on delete set null,
   add column if not exists line_uci text[] not null default '{}';
 
+alter table public.opening_findings
+  drop constraint if exists opening_findings_owner_key,
+  add constraint opening_findings_owner_job_key unique
+    (user_id, job_id, position_key, move_uci, rating_bucket, speed_group, filter_signature);
+
 create index if not exists opening_findings_job_idx
   on public.opening_findings (job_id, games desc)
   where job_id is not null;
