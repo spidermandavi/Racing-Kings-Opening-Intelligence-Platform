@@ -21,7 +21,7 @@ import {
 import './style.css';
 
 type Step = { position: RacingPosition; san: string; uci: string };
-type Saved = { id: string; name: string; fen: string; moves: string[]; savedAt: string; cloudId?: string; cloud?: boolean };
+type Saved = { id: string; name: string; fen: string; moves: string[]; savedAt: string; cloudId?: string; cloud?: boolean; local?: boolean };
 type SortMode = 'popular' | 'white' | 'black';
 
 const STORAGE_KEY = 'rk-opening-intelligence:saved-positions:v1';
@@ -38,7 +38,8 @@ function readSaved(): Saved[] {
       typeof item.id === 'string' && typeof item.name === 'string' &&
       typeof item.fen === 'string' && Array.isArray(item.moves) &&
       item.moves.every((move: unknown) => typeof move === 'string') &&
-      typeof item.savedAt === 'string');
+      typeof item.savedAt === 'string')
+      .map((item) => ({ ...item, local: true }));
   } catch {
     return [];
   }
@@ -105,6 +106,7 @@ function App() {
               id: row.id,
               cloudId: row.id,
               cloud: true,
+              local: false,
               name: row.name,
               fen: row.fen,
               moves: row.moves_uci,
@@ -124,7 +126,7 @@ function App() {
 
   useEffect(() => {
     if (auth.user) return;
-    setSaved((current) => current.filter((row) => !row.cloud));
+    setSaved((current) => current.filter((row) => row.local));
   }, [auth.user?.id]);
 
   function goTo(index: number) {
@@ -200,6 +202,7 @@ function App() {
   function savePosition() {
     const row: Saved = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      local: true,
       name: history.slice(1, historyIndex + 1).map((step) => step.san).join(' ') || 'Starting position',
       fen,
       moves: history.slice(1, historyIndex + 1).map((step) => step.uci),
@@ -211,7 +214,7 @@ function App() {
     }
     const next = [row, ...saved];
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next.filter((item) => !item.cloud)));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next.filter((item) => item.local)));
       setSaved(next);
       setNotice('Position saved locally on this device.');
     } catch {
@@ -256,7 +259,7 @@ function App() {
     const target = saved.find((row) => row.id === id || row.cloudId === id);
     const next = saved.filter((row) => row.id !== id && row.cloudId !== id);
     setSaved(next);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next.filter((row) => !row.cloud))); } catch { /* state remains usable */ }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next.filter((row) => row.local))); } catch { /* state remains usable */ }
     if (auth.user && target?.cloudId) {
       void deleteCloudSavedPosition(auth.user.id, target.cloudId)
         .catch((reason: unknown) => setNotice('Could not remove the cloud copy: ' + (reason instanceof Error ? reason.message : String(reason))));
