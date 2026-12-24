@@ -400,7 +400,7 @@ async function handleScan(req: Request) {
       const { error: findingsError } = await admin
         .from("opening_findings")
         .upsert(pendingFindings, {
-          onConflict: "user_id,position_key,move_uci,rating_bucket,speed_group,filter_signature",
+          onConflict: "user_id,job_id,position_key,move_uci,rating_bucket,speed_group,filter_signature",
         });
       if (findingsError) throw new Error("Could not save opening findings: " + findingsError.message);
       resultCount += pendingFindings.length;
