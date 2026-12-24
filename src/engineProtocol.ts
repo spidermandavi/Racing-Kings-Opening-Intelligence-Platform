@@ -102,7 +102,7 @@ export function formatEngineScore(score: EngineScore): string {
   const value = score.whiteValue / 100;
   const formatted = Math.abs(value).toFixed(2);
   const sign = value > 0 ? '+' : value < 0 ? '−' : '';
-  return `${sign}${formatted} engine cp${score.bound ? ` (${score.bound})` : ''}`;
+  return `${sign}${formatted}${score.bound ? ` (${score.bound})` : ''}`;
 }
 
 export function evaluationBarPercent(score: EngineScore): number {
