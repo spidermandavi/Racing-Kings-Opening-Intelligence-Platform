@@ -247,7 +247,7 @@ function App() {
                   aria-pressed={filters.ratings.includes(group.value)}
                   onClick={() => toggleRating(group.value)}>{group.label}</button>)}
               </div>
-              <p className="field-note">Custom ranges such as 2400–2599 are not available in Explorer; use imported PGNs for exact ranges.</p>
+              <p className="field-note">Explorer rating buckets are not separated into mover and opponent ratings. Custom ranges such as 2400–2599 require imported PGNs.</p>
             </div>
             <div className="filter-group">
               <div className="filter-label"><strong>Time controls</strong><span>Game speed groups</span></div>
