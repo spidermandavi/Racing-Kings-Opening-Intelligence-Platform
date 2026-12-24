@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import type { User } from '@supabase/supabase-js';
 import type { SupabaseAuthState } from './useSupabaseAuth';
 
 type Props = { auth: SupabaseAuthState };
