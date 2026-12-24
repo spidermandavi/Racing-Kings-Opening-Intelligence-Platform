@@ -11,10 +11,10 @@ const corsHeaders = {
   "Content-Type": "application/json",
 };
 
-const BATCH_MAX_POSITIONS = 5;
+const BATCH_MAX_POSITIONS = 3;
 const BATCH_MAX_WALL_MS = 22_000;
 const MIN_REQUEST_GAP_MS = 1_100;
-const REQUEST_TIMEOUT_MS = 7_000;
+const REQUEST_TIMEOUT_MS = 6_000;
 const MAX_FRONTIER = 2_000;
 
 type ScanOptions = {
@@ -44,6 +44,7 @@ type AnalysisJob = {
   max_positions: number;
   results_count: number;
   failure_count: number;
+  available_at: string;
 };
 type ExplorerMove = { uci: string; san?: string; white: number; draws: number; black: number };
 type ExplorerResponse = { white: number; draws: number; black: number; moves: ExplorerMove[] };
@@ -207,6 +208,9 @@ function restoreCursor(value: unknown, rootFen: string): ScanCursor {
       Array.isArray(item.movesUci) && item.movesUci.every((move) => typeof move === "string")
     ).slice(0, MAX_FRONTIER);
     const visitedKeys = value.visitedKeys.filter((key): key is string => typeof key === "string").slice(-500);
+    if (frontier.length === 0 && visitedKeys.length === 0) {
+      return { version: 1, frontier: [{ fen: rootFen, movesUci: [], ply: 0 }], visitedKeys: [] };
+    }
     return { version: 1, frontier, visitedKeys };
   }
   return { version: 1, frontier: [{ fen: rootFen, movesUci: [], ply: 0 }], visitedKeys: [] };
@@ -290,18 +294,18 @@ async function handleScan(req: Request) {
   }
 
   let leaseToken = job.lease_token;
-  let cursor = restoreCursor(job.scan_cursor, "");
+  const options = validateOptions(job.request);
+  let cursor = restoreCursor(job.scan_cursor, options.rootFen);
+  const batchStartCursor = structuredClone(cursor) as ScanCursor;
   const processedBefore = Number(job.processed_positions) || 0;
   let processed = processedBefore;
-  let resultCount = Number(job.results_count) || 0;
+  const resultCountBefore = Number(job.results_count) || 0;
+  let resultCount = resultCountBefore;
   let lastRequestAt = 0;
   const startedAt = Date.now();
-  let currentNode: FrontierNode | null = null;
   let pendingFindings: Record<string, unknown>[] = [];
 
   try {
-    const options = validateOptions(job.request);
-    cursor = restoreCursor(job.scan_cursor, options.rootFen);
     const visited = new Set(cursor.visitedKeys);
     const filterKey = filterSignature(options);
     const maxPositions = Math.min(500, Math.max(10, Number(job.max_positions) || options.maxPositions));
@@ -347,8 +351,10 @@ async function handleScan(req: Request) {
           : null;
         pendingFindings.push({
           user_id: job.user_id,
+          job_id: job.id,
           position_key: key,
           fen: currentNode.fen,
+          line_uci: [...currentNode.movesUci, candidate.move.uci],
           move_uci: candidate.move.uci,
           rating_bucket: ratingBucket,
           speed_group: speedGroup,
@@ -388,7 +394,6 @@ async function handleScan(req: Request) {
           queuedKeys.add(childKey);
         }
       }
-      currentNode = null;
     }
 
     if (pendingFindings.length > 0) {
@@ -419,13 +424,17 @@ async function handleScan(req: Request) {
       completed_at: complete ? now : null,
       updated_at: now,
     };
-    const { error: updateError } = await admin
+    const { data: checkpoint, error: updateError } = await admin
       .from("analysis_jobs")
       .update(update)
       .eq("id", job.id)
       .eq("lease_token", leaseToken)
-      .eq("status", "running");
-    if (updateError) throw new Error("Could not checkpoint the scan: " + updateError.message);
+      .eq("status", "running")
+      .select("id")
+      .maybeSingle();
+    if (updateError || !checkpoint) {
+      throw new Error("Could not checkpoint the scan: " + (updateError?.message ?? "worker lease expired or was replaced"));
+    }
 
     return json({
       jobId: job.id,
@@ -441,7 +450,12 @@ async function handleScan(req: Request) {
   } catch (reason) {
     const message = reason instanceof Error ? reason.message : "Opening scan worker failed.";
     const retryable = reason instanceof RetryableError;
-    if (retryable && currentNode) cursor.frontier.unshift(currentNode);
+    // Roll back the in-memory batch cursor. If findings were already upserted,
+    // the unique key makes replay idempotent; no scanned node is silently lost.
+    cursor = batchStartCursor;
+    processed = processedBefore;
+    resultCount = resultCountBefore;
+    pendingFindings = [];
     const retryAfter = retryable ? reason.retryAfterSeconds : null;
     const nextFailureCount = (Number(job.failure_count) || 0) + (retryable ? 0 : 1);
     const failed = !retryable && nextFailureCount >= 5;
@@ -451,6 +465,9 @@ async function handleScan(req: Request) {
       failure_count: nextFailureCount,
       lease_token: null,
       lease_until: null,
+      available_at: retryAfter
+        ? new Date(Date.now() + retryAfter * 1000).toISOString()
+        : new Date().toISOString(),
       error_message: retryAfter
         ? `${message} Retry in about ${retryAfter} seconds.`
         : message.slice(0, 500),
