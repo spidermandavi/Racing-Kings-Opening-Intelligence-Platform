@@ -109,7 +109,7 @@ The Vite dev and preview servers include the required cross-origin isolation hea
 
 For Netlify, `public/_headers` provides the equivalent headers. On another host, configure the same response headers on the application document and ensure `stockfish.wasm` is served as `application/wasm`.
 
-The app requires a secure context (HTTPS or localhost), WebAssembly, Web Workers, SharedArrayBuffer and cross-origin isolation. If these conditions are not available, the UI shows an explicit engine error instead of pretending analysis succeeded. These headers are necessary for the threaded WASM build.
+The npm package `1.1.12` is pinned to [this upstream WASM source commit](https://github.com/fairy-stockfish/fairy-stockfish.wasm/tree/b2e693ef1e111233ce3fb40685921708b3276ed6), whose `src/variant.cpp` includes the Racing Kings variant implementation. The app still performs its own runtime UCI option check before analysing.\n\nThe app requires a secure context (HTTPS or localhost), WebAssembly, Web Workers, SharedArrayBuffer and cross-origin isolation. If these conditions are not available, the UI shows an explicit engine error instead of pretending analysis succeeded. These headers are necessary for the threaded WASM build.
 
 ### Analysis controls and interpretation
 
