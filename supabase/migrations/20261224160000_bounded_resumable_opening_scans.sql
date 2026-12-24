@@ -51,7 +51,7 @@ create index if not exists analysis_jobs_scan_lease_idx
 create or replace function public.claim_opening_scan_job(
   p_job_id uuid,
   p_user_id uuid,
-  p_lease_seconds integer default 45
+  p_lease_seconds integer default 90
 )
 returns setof public.analysis_jobs
 language plpgsql
