@@ -1,4 +1,4 @@
-name: Phase 1 build
+name: Phase 2 tests and build
 
 on:
   push:
