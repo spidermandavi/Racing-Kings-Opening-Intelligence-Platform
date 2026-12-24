@@ -1,4 +1,3 @@
-import type { User } from '@supabase/supabase-js';
 import type { EngineAnalysis } from './engineProtocol';
 import { positionCacheKey } from './engineProtocol';
 import type { ExplorerFilters, ExplorerResponse } from './lichessExplorer';
@@ -58,7 +57,6 @@ export async function deleteCloudSavedPosition(userId: string, id: string): Prom
 }
 
 export async function cacheExplorerSnapshot(
-  user: User,
   fen: string,
   filters: ExplorerFilters,
   response: ExplorerResponse,
@@ -84,7 +82,6 @@ export async function cacheExplorerSnapshot(
       expires_at: expiresAt.toISOString(),
     }, { onConflict: 'position_key,filter_key', ignoreDuplicates: true });
   if (error) throw error;
-  void user;
 }
 
 export async function saveCloudEngineAnalysis(
