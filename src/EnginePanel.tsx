@@ -10,6 +10,7 @@ import {
   type EngineSettings,
 } from './engineProtocol';
 import { formatUciVariation, positionFen, type RacingPosition } from './racingKings';
+import { saveCloudEngineAnalysis } from './supabaseData';
 
 type Profile = 'quick' | 'standard' | 'deep' | 'custom';
 type UiStatus = 'idle' | 'loading' | 'analysing' | 'stopping' | 'ready' | 'error';
@@ -18,6 +19,7 @@ type Props = {
   position: RacingPosition;
   disabled?: boolean;
   onPlayMove?: (uci: string) => void;
+  userId?: string | null;
 };
 
 const DEFAULT_SETTINGS: EngineSettings = { ...ANALYSIS_PRESETS.standard };
@@ -38,7 +40,7 @@ function StatusLabel({ status }: { status: UiStatus }) {
   return <span className={'engine-status status-' + status}><i />{labels[status]}</span>;
 }
 
-export function EnginePanel({ position, disabled = false, onPlayMove }: Props) {
+export function EnginePanel({ position, disabled = false, onPlayMove, userId = null }: Props) {
   const fen = positionFen(position);
   const runId = useRef(0);
   const [profile, setProfile] = useState<Profile>('standard');
@@ -48,6 +50,9 @@ export function EnginePanel({ position, disabled = false, onPlayMove }: Props) {
   const [lines, setLines] = useState<EnginePvLine[]>([]);
   const [analysis, setAnalysis] = useState<EngineAnalysis | null>(null);
   const [error, setError] = useState('');
+  const [sharePublic, setSharePublic] = useState(false);
+  const [cloudSaving, setCloudSaving] = useState(false);
+  const [cloudMessage, setCloudMessage] = useState('');
 
   useEffect(() => {
     runId.current += 1;
@@ -92,6 +97,22 @@ export function EnginePanel({ position, disabled = false, onPlayMove }: Props) {
       if (runId.current !== currentRun) return;
       setError(reason instanceof Error ? reason.message : 'Fairy-Stockfish analysis failed.');
       setStatus('error');
+    }
+  }
+
+  async function saveToCloud() {
+    if (!analysis || !userId) return;
+    setCloudSaving(true);
+    setCloudMessage('');
+    try {
+      await saveCloudEngineAnalysis(userId, analysis, sharePublic);
+      setCloudMessage(sharePublic
+        ? 'Analysis saved and shared with the research community.'
+        : 'Analysis saved privately to your account.');
+    } catch (reason) {
+      setCloudMessage('Cloud save failed: ' + (reason instanceof Error ? reason.message : String(reason)));
+    } finally {
+      setCloudSaving(false);
     }
   }
 
@@ -219,6 +240,25 @@ export function EnginePanel({ position, disabled = false, onPlayMove }: Props) {
           <div><span>Analysis time</span><strong>{(Math.max(...analysis.lines.map((line) => line.timeMs ?? 0)) / 1000).toFixed(2)} s reported</strong></div>
           <div><span>Cache</span><strong>{analysis.cached ? 'Cached · ' + (analysis.cacheSource ?? 'local') : 'New local analysis'}</strong></div>
           <div><span>Saved</span><strong>{new Date(analysis.analysedAt).toLocaleString()}</strong></div>
+        </div>
+      )}
+
+      {analysis && (
+        <div className="engine-cloud-save">
+          {userId ? (
+            <>
+              <label className="share-checkbox">
+                <input type="checkbox" checked={sharePublic} onChange={(event) => setSharePublic(event.target.checked)} />
+                Share this analysis publicly as a research finding
+              </label>
+              <button className="button secondary" onClick={() => void saveToCloud()} disabled={cloudSaving}>
+                {cloudSaving ? 'Saving to cloud…' : 'Save analysis to Supabase'}
+              </button>
+              {cloudMessage && <span className="cloud-save-message" role="status">{cloudMessage}</span>}
+            </>
+          ) : (
+            <span className="cloud-save-message">Sign in to save this analysis to your cloud account. Analyses are private unless you choose to share them.</span>
+          )}
         </div>
       )}
 
