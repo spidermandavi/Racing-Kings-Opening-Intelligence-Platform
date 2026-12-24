@@ -64,3 +64,14 @@ export function getBoardSquares(position: RacingPosition) {
   }
   return result;
 }
+
+export function formatUciVariation(position: RacingPosition, moves: string[]): string {
+  let current = position.clone();
+  const notation: string[] = [];
+  for (const uci of moves) {
+    const next = applyUciMove(current, uci);
+    notation.push(next.san);
+    current = next.position;
+  }
+  return notation.join(' ');
+}
