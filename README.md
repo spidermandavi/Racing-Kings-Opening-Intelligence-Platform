@@ -1,6 +1,6 @@
 # Racing Kings Opening Intelligence Platform
 
-A React + TypeScript web application for researching Racing Kings openings with actual Lichess game statistics. This repository starts with **Phase 1: a functional Opening Explorer**.
+A React + TypeScript web application for researching Racing Kings openings with actual Lichess game statistics and Fairy-Stockfish analysis. The current repository includes the Opening Explorer (Phase 1), local variant-engine analysis (Phase 2), and the Supabase integration foundation (Phase 3).
 
 ## Implemented in Phase 1
 
