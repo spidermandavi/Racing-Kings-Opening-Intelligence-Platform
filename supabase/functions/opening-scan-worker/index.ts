@@ -282,6 +282,13 @@ async function handleScan(req: Request) {
     .maybeSingle();
   if (lookupError || !jobRow) return json({ error: "Opening scan job was not found for this account." }, 404);
 
+  let options: ScanOptions;
+  try {
+    options = validateOptions(jobRow.request);
+  } catch (reason) {
+    return json({ error: reason instanceof Error ? reason.message : "Opening scan settings are invalid." }, 400);
+  }
+
   const { data: claimedData, error: claimError } = await admin.rpc("claim_opening_scan_job", {
     p_job_id: payload.jobId,
     p_user_id: userResult.user.id,
@@ -293,8 +300,7 @@ async function handleScan(req: Request) {
     return json({ error: "This job is already being processed, completed, cancelled, or waiting for its retry window." }, 409);
   }
 
-  let leaseToken = job.lease_token;
-  const options = validateOptions(job.request);
+  const leaseToken = job.lease_token;
   let cursor = restoreCursor(job.scan_cursor, options.rootFen);
   const batchStartCursor = structuredClone(cursor) as ScanCursor;
   const processedBefore = Number(job.processed_positions) || 0;
@@ -307,6 +313,7 @@ async function handleScan(req: Request) {
 
   try {
     const visited = new Set(cursor.visitedKeys);
+    let currentNode: FrontierNode | null = null;
     const filterKey = filterSignature(options);
     const maxPositions = Math.min(500, Math.max(10, Number(job.max_positions) || options.maxPositions));
 
@@ -419,7 +426,7 @@ async function handleScan(req: Request) {
       lease_token: null,
       lease_until: null,
       error_message: complete && processed >= maxPositions && cursor.frontier.length > 0
-        ? "The configured position budget was reached. Start another scan with a larger budget to continue further."
+        ? "The configured position budget was reached; this scan is complete."
         : null,
       completed_at: complete ? now : null,
       updated_at: now,
