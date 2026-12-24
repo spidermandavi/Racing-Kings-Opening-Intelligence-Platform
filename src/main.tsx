@@ -6,7 +6,7 @@ import { AuthPanel } from './AuthPanel';
 import { RepertoirePanel } from './RepertoirePanel';
 import { useSupabaseAuth } from './useSupabaseAuth';
 import { positionCacheKey } from './engineProtocol';
-import { cacheExplorerSnapshot, deleteCloudSavedPosition, listCloudSavedPositions, upsertCloudSavedPosition } from './supabaseData';
+import { deleteCloudSavedPosition, listCloudSavedPositions, upsertCloudSavedPosition } from './supabaseData';
 import {
   DEFAULT_FILTERS, RATING_GROUPS, SPEED_GROUPS,
   expectedScore, fetchExplorer, gameCount, percentage,
@@ -83,10 +83,6 @@ function App() {
         if (!active) return;
         setData(result);
         setLoadedAt(new Date().toISOString());
-        if (auth.user) {
-          void cacheExplorerSnapshot(fenForExplorer(position), filters, result)
-            .catch((reason: unknown) => console.warn('Cloud snapshot cache was not written:', reason));
-        }
       })
       .catch((reason: unknown) => {
         if (active) setError(reason instanceof Error ? reason.message : 'Unable to load Lichess statistics.');
@@ -124,6 +120,11 @@ function App() {
         if (active) setNotice('Cloud saved positions could not be loaded: ' + (reason instanceof Error ? reason.message : String(reason)));
       });
     return () => { active = false; };
+  }, [auth.user?.id]);
+
+  useEffect(() => {
+    if (auth.user) return;
+    setSaved((current) => current.filter((row) => !row.cloud));
   }, [auth.user?.id]);
 
   function goTo(index: number) {
@@ -204,7 +205,7 @@ function App() {
       moves: history.slice(1, historyIndex + 1).map((step) => step.uci),
       savedAt: new Date().toISOString(),
     };
-    if (saved.some((item) => item.fen === row.fen)) {
+    if (saved.some((item) => positionCacheKey(item.fen) === positionCacheKey(row.fen))) {
       setNotice('This exact position is already saved on this device.');
       return;
     }
