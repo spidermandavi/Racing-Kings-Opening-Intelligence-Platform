@@ -43,11 +43,11 @@ const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 const FEN_PATTERN = /^[pnbrqkPNBRQK1-8/]+\s+[wb]\s+(?:-|[KQkq]{1,4})\s+(?:-|[a-h][36])(?:\s+\d+\s+\d+)?$/;
 
 export function isScanRating(value: unknown): value is ScanRatingBucket {
-  return value === 'all' || (typeof value === 'number' && SCAN_RATING_BUCKETS.includes(value as ScanRatingBucket & number));
+  return value === 'all' || (typeof value === 'number' && (SCAN_RATING_BUCKETS as readonly number[]).includes(value));
 }
 
 export function isScanSpeed(value: unknown): value is ScanSpeedGroup {
-  return value === 'all' || (typeof value === 'string' && SCAN_SPEED_GROUPS.includes(value as ScanSpeedGroup & string));
+  return value === 'all' || (typeof value === 'string' && (SCAN_SPEED_GROUPS as readonly string[]).includes(value));
 }
 
 export function validateOpeningScanOptions(value: unknown): OpeningScanOptions {
