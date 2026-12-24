@@ -4,6 +4,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.121.0";
 import { parseFen, makeFen } from "npm:chessops@0.15.2/fen";
 import { RacingKings } from "npm:chessops@0.15.2/variant";
 import { parseUci } from "npm:chessops@0.15.2/util";
+import type { Square } from "npm:chessops@0.15.2/types";
 
 const corsHeaders = { "Content-Type": "application/json" };
 
@@ -73,6 +74,20 @@ function validateOptions(value: unknown): ScanOptions {
   if (parsed.isErr) throw new Error("Starting Racing Kings FEN could not be parsed.");
   const position = RacingKings.fromSetup(parsed.value);
   if (position.isErr) throw new Error("Starting FEN is not a legal Racing Kings position.");
+  let whiteKings = 0;
+  let blackKings = 0;
+  for (let square = 0; square < 64; square += 1) {
+    const piece = position.value.board.get(square as Square);
+    if (!piece) continue;
+    if (piece.role === "pawn") throw new Error("Racing Kings positions cannot contain pawns.");
+    if (piece.role === "king") {
+      if (piece.color === "white") whiteKings += 1;
+      else blackKings += 1;
+    }
+  }
+  if (whiteKings !== 1 || blackKings !== 1) {
+    throw new Error("A Racing Kings position must contain exactly one king per side.");
+  }
 
   const ratingValue = value.rating;
   const validRatings = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
