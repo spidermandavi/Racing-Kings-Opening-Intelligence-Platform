@@ -132,14 +132,7 @@ class FairyStockfishClient {
     const message = event.data;
     if (!message || typeof message !== 'object') return;
     if (message.type === 'error') {
-      const error = new Error(message.message || 'Fairy-Stockfish worker failed.');
-      this.lastError = error.message;
-      this.rejectWaiters(error);
-      if (this.activeSearch) {
-        window.clearTimeout(this.activeSearch.timer);
-        this.activeSearch.reject(error);
-        this.activeSearch = null;
-      }
+      this.failWorker(new Error(message.message || 'Fairy-Stockfish worker failed.'));
       return;
     }
     if (message.type !== 'line' || typeof message.line !== 'string') return;
@@ -199,6 +192,8 @@ class FairyStockfishClient {
 
   private failWorker(error: Error): void {
     this.lastError = error.message;
+    this.worker?.terminate();
+    this.worker = null;
     this.rejectWaiters(error);
     if (this.activeSearch) {
       window.clearTimeout(this.activeSearch.timer);
@@ -215,6 +210,7 @@ class FairyStockfishClient {
     this.assertBrowserSupport();
 
     this.initialization = (async () => {
+      this.optionLines = [];
       const worker = new Worker(ENGINE_WORKER_URL, { name: 'fairy-stockfish-racing-kings' });
       this.worker = worker;
       worker.addEventListener('message', (event: MessageEvent<WorkerMessage>) => this.handleMessage(event));
@@ -283,9 +279,9 @@ class FairyStockfishClient {
         onInfo,
         lines: new Map<number, EnginePvLine>(),
         resolve: (analysis) => {
-          void writeEngineCache(key, analysis).then((source) => {
-            resolve({ ...analysis, cacheSource: source });
-          });
+          void writeEngineCache(key, analysis)
+            .catch(() => 'memory' as const)
+            .then((source) => resolve({ ...analysis, cacheSource: source }));
         },
         reject,
         timer: 0,
