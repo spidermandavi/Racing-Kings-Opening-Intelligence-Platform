@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EnginePanel } from './EnginePanel';
 import { AppErrorBoundary } from './AppErrorBoundary';
+import { AuthPanel } from './AuthPanel';
+import { useSupabaseAuth } from './useSupabaseAuth';
+import { positionCacheKey } from './engineProtocol';
+import { cacheExplorerSnapshot, deleteCloudSavedPosition, listCloudSavedPositions, upsertCloudSavedPosition } from './supabaseData';
 import {
   DEFAULT_FILTERS, RATING_GROUPS, SPEED_GROUPS,
   expectedScore, fetchExplorer, gameCount, percentage,
@@ -16,7 +20,7 @@ import {
 import './style.css';
 
 type Step = { position: RacingPosition; san: string; uci: string };
-type Saved = { id: string; name: string; fen: string; moves: string[]; savedAt: string };
+type Saved = { id: string; name: string; fen: string; moves: string[]; savedAt: string; cloudId?: string; cloud?: boolean };
 type SortMode = 'popular' | 'white' | 'black';
 
 const STORAGE_KEY = 'rk-opening-intelligence:saved-positions:v1';
@@ -40,6 +44,7 @@ function readSaved(): Saved[] {
 }
 
 function App() {
+  const auth = useSupabaseAuth();
   const [history, setHistory] = useState<Step[]>([{ position: createInitialPosition(), san: '', uci: '' }]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -76,13 +81,48 @@ function App() {
         if (!active) return;
         setData(result);
         setLoadedAt(new Date().toISOString());
+        if (auth.user) {
+          void cacheExplorerSnapshot(fenForExplorer(position), filters, result)
+            .catch((reason: unknown) => console.warn('Cloud snapshot cache was not written:', reason));
+        }
       })
       .catch((reason: unknown) => {
         if (active) setError(reason instanceof Error ? reason.message : 'Unable to load Lichess statistics.');
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [position, filters, retry]);
+  }, [position, filters, retry, auth.user?.id]);
+
+  useEffect(() => {
+    if (!auth.user) return;
+    let active = true;
+    listCloudSavedPositions(auth.user.id)
+      .then((rows) => {
+        if (!active) return;
+        setSaved((current) => {
+          const next = [...current];
+          for (const row of rows) {
+            const existing = next.findIndex((item) => positionCacheKey(item.fen) === positionCacheKey(row.fen));
+            const cloudRow: Saved = {
+              id: row.id,
+              cloudId: row.id,
+              cloud: true,
+              name: row.name,
+              fen: row.fen,
+              moves: row.moves_uci,
+              savedAt: row.created_at,
+            };
+            if (existing >= 0) next[existing] = { ...next[existing], cloudId: row.id, cloud: true };
+            else next.push(cloudRow);
+          }
+          return next;
+        });
+      })
+      .catch((reason: unknown) => {
+        if (active) setNotice('Cloud saved positions could not be loaded: ' + (reason instanceof Error ? reason.message : String(reason)));
+      });
+    return () => { active = false; };
+  }, [auth.user?.id]);
 
   function goTo(index: number) {
     setHistoryIndex(Math.max(0, Math.min(index, history.length - 1)));
@@ -168,11 +208,25 @@ function App() {
     }
     const next = [row, ...saved];
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next.filter((item) => !item.cloud)));
       setSaved(next);
       setNotice('Position saved locally on this device.');
     } catch {
       setNotice('Browser storage is unavailable or full; this position was not saved.');
+      return;
+    }
+    if (auth.user) {
+      void upsertCloudSavedPosition(auth.user.id, row)
+        .then((cloudRow) => {
+          setSaved((current) => current.map((item) =>
+            positionCacheKey(item.fen) === positionCacheKey(row.fen)
+              ? { ...item, id: cloudRow.id, cloudId: cloudRow.id, cloud: true }
+              : item));
+          setNotice('Position saved locally and synced to your Supabase account.');
+        })
+        .catch((reason: unknown) => {
+          setNotice('Position saved locally. Cloud sync failed: ' + (reason instanceof Error ? reason.message : String(reason)));
+        });
     }
   }
 
@@ -196,9 +250,14 @@ function App() {
   }
 
   function removeSaved(id: string) {
-    const next = saved.filter((row) => row.id !== id);
+    const target = saved.find((row) => row.id === id || row.cloudId === id);
+    const next = saved.filter((row) => row.id !== id && row.cloudId !== id);
     setSaved(next);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* state remains usable */ }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next.filter((row) => !row.cloud))); } catch { /* state remains usable */ }
+    if (auth.user && target?.cloudId) {
+      void deleteCloudSavedPosition(auth.user.id, target.cloudId)
+        .catch((reason: unknown) => setNotice('Could not remove the cloud copy: ' + (reason instanceof Error ? reason.message : String(reason))));
+    }
   }
 
   const visibleMoves = useMemo(() => {
@@ -219,7 +278,7 @@ function App() {
     <div className="app-shell">
       <header className="topbar">
         <a className="brand" href="#top"><span className="brand-mark">RK</span><span>Opening Intelligence</span></a>
-        <div className="topbar-state"><i /> Phase 2 · Engine Analysis</div>
+        <div className="topbar-state"><i /> {auth.user ? 'Cloud sync active' : 'Local research mode'}</div>
       </header>
 
       <main id="top" className="page-content">
@@ -234,6 +293,8 @@ function App() {
             <button className="button primary" onClick={() => document.getElementById('engine-analysis')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>Open engine analysis ↓</button>
           </div>
         </div>
+
+        <AuthPanel auth={auth} />
 
         <section className="panel filters-panel">
           <div className="panel-heading">
@@ -366,17 +427,17 @@ function App() {
           </section>
         </div>
 
-        <EnginePanel position={position} disabled={Boolean(outcome)} onPlayMove={playMove} />
+        <EnginePanel position={position} disabled={Boolean(outcome)} onPlayMove={playMove} userId={auth.user?.id ?? null} />
 
         <section className="panel saved-panel">
           <button className="saved-toggle" onClick={() => setShowSaved((value) => !value)} aria-expanded={showSaved}>
-            <span><strong>Saved positions</strong><small>Stored in this browser until Supabase is connected</small></span>
+            <span><strong>Saved positions</strong><small>Local bookmarks with optional account sync</small></span>
             <b>{saved.length}</b><span>{showSaved ? '−' : '+'}</span>
           </button>
           {showSaved && <div className="saved-list">
             {saved.length === 0 && <div className="empty">No saved positions yet. Use “Save position” to create a local bookmark.</div>}
             {saved.map((row) => <div className="saved-item" key={row.id}>
-              <button className="saved-open" onClick={() => openSaved(row)}><strong>{row.name}</strong><small>{new Date(row.savedAt).toLocaleString()} · {row.moves.length} plies</small></button>
+              <button className="saved-open" onClick={() => openSaved(row)}><strong>{row.name}</strong><small>{new Date(row.savedAt).toLocaleString()} · {row.moves.length} plies{row.cloudId ? ' · Cloud synced' : ' · Local only'}</small></button>
               <button className="text-button remove" onClick={() => removeSaved(row.id)}>Remove</button>
             </div>)}
           </div>}
