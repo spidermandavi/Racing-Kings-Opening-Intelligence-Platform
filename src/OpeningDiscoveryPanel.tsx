@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { RATING_GROUPS, SPEED_GROUPS } from './lichessExplorer';
 import {
-  SCAN_RATING_BUCKETS,
-  SCAN_SPEED_GROUPS,
   validateOpeningScanOptions,
   type OpeningScanJob,
   type OpeningScanOptions,
