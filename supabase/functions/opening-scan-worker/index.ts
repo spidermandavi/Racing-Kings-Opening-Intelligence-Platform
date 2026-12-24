@@ -255,10 +255,7 @@ async function handleScan(
     return json({ error: "A valid jobId is required." }, 400);
   }
 
-  const admin = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: jobRow, error: lookupError } = await admin
+  const { data: jobRow, error: lookupError } = await userClient
     .from("analysis_jobs")
     .select("*")
     .eq("id", payload.jobId)
