@@ -15,8 +15,7 @@ function openDatabase(): Promise<IDBDatabase> {
     request.onupgradeneeded = () => {
       const database = request.result;
       if (!database.objectStoreNames.contains(STORE_NAME)) {
-        const store = database.createObjectStore(STORE_NAME, { keyPath: 'cacheKey' });
-        store.createIndex('analysedAt', 'analysis.analysedAt');
+        database.createObjectStore(STORE_NAME, { keyPath: 'cacheKey' });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -30,50 +29,79 @@ export async function readEngineCache(cacheKey: string): Promise<EngineAnalysis 
   if (memory) return { ...memory, cached: true, cacheSource: 'memory' };
 
   let database: IDBDatabase;
-  try { database = await openDatabase(); } catch { return null; }
+  try {
+    database = await openDatabase();
+  } catch {
+    return null;
+  }
+
   return new Promise((resolve) => {
-    const transaction = database.transaction(STORE_NAME, 'readonly');
-    const request = transaction.objectStore(STORE_NAME).get(cacheKey);
-    request.onsuccess = () => {
-      const row = request.result as { cacheKey: string; analysis: EngineAnalysis } | undefined;
-      database.close();
-      if (!row?.analysis) {
+    try {
+      const transaction = database.transaction(STORE_NAME, 'readonly');
+      const request = transaction.objectStore(STORE_NAME).get(cacheKey);
+      request.onsuccess = () => {
+        const row = request.result as { cacheKey: string; analysis: EngineAnalysis } | undefined;
+        database.close();
+        if (!row?.analysis) {
+          resolve(null);
+          return;
+        }
+        const result = { ...row.analysis, cached: true, cacheSource: 'indexeddb' as const };
+        memoryCache.set(cacheKey, result);
+        resolve(result);
+      };
+      request.onerror = () => {
+        database.close();
         resolve(null);
-        return;
-      }
-      const result = { ...row.analysis, cached: true, cacheSource: 'indexeddb' as const };
-      memoryCache.set(cacheKey, result);
-      resolve(result);
-    };
-    request.onerror = () => {
+      };
+    } catch {
       database.close();
       resolve(null);
-    };
+    }
   });
 }
 
 export async function writeEngineCache(cacheKey: string, analysis: EngineAnalysis): Promise<'indexeddb' | 'memory'> {
   memoryCache.set(cacheKey, analysis);
   let database: IDBDatabase;
-  try { database = await openDatabase(); } catch { return 'memory'; }
+  try {
+    database = await openDatabase();
+  } catch {
+    return 'memory';
+  }
+
   return new Promise((resolve) => {
-    const transaction = database.transaction(STORE_NAME, 'readwrite');
-    transaction.objectStore(STORE_NAME).put({ cacheKey, analysis });
-    transaction.oncomplete = () => { database.close(); resolve('indexeddb'); };
-    transaction.onerror = () => { database.close(); resolve('memory'); };
-    transaction.onabort = () => { database.close(); resolve('memory'); };
+    try {
+      const transaction = database.transaction(STORE_NAME, 'readwrite');
+      transaction.objectStore(STORE_NAME).put({ cacheKey, analysis });
+      transaction.oncomplete = () => { database.close(); resolve('indexeddb'); };
+      transaction.onerror = () => { database.close(); resolve('memory'); };
+      transaction.onabort = () => { database.close(); resolve('memory'); };
+    } catch {
+      database.close();
+      resolve('memory');
+    }
   });
 }
 
 export async function clearEngineCache(): Promise<void> {
   memoryCache.clear();
   let database: IDBDatabase;
-  try { database = await openDatabase(); } catch { return; }
+  try {
+    database = await openDatabase();
+  } catch {
+    return;
+  }
   await new Promise<void>((resolve) => {
-    const transaction = database.transaction(STORE_NAME, 'readwrite');
-    transaction.objectStore(STORE_NAME).clear();
-    transaction.oncomplete = () => { database.close(); resolve(); };
-    transaction.onerror = () => { database.close(); resolve(); };
-    transaction.onabort = () => { database.close(); resolve(); };
+    try {
+      const transaction = database.transaction(STORE_NAME, 'readwrite');
+      transaction.objectStore(STORE_NAME).clear();
+      transaction.oncomplete = () => { database.close(); resolve(); };
+      transaction.onerror = () => { database.close(); resolve(); };
+      transaction.onabort = () => { database.close(); resolve(); };
+    } catch {
+      database.close();
+      resolve();
+    }
   });
 }
