@@ -150,6 +150,7 @@ create table if not exists public.repertoire_lines (
   label text,
   notes text,
   sort_order integer not null default 0,
+  constraint repertoire_lines_unique unique (repertoire_id, position_key),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
