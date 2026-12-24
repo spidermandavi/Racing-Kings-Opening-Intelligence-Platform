@@ -8,7 +8,7 @@
     "predev": "npm run copy:engine",
     "dev": "vite",
     "prebuild": "npm run copy:engine",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/verify-fairy-stockfish-assets.mjs",
     "test": "vitest run",
     "preview": "vite preview"
   },
