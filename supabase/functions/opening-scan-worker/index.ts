@@ -1,15 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2.121.0";
+import { withSupabase } from "npm:@supabase/server@1.10.0";
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.121.0";
 import { parseFen, makeFen } from "npm:chessops@0.15.2/fen";
 import { RacingKings } from "npm:chessops@0.15.2/variant";
 import { parseUci } from "npm:chessops@0.15.2/util";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Content-Type": "application/json",
-};
+const corsHeaders = { "Content-Type": "application/json" };
 
 const BATCH_MAX_POSITIONS = 3;
 const BATCH_MAX_WALL_MS = 22_000;
@@ -248,23 +244,12 @@ function filterSignature(options: ScanOptions) {
   ].join("|");
 }
 
-async function handleScan(req: Request) {
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !anonKey || !serviceKey) {
-    return json({ error: "Worker environment is missing Supabase connection settings." }, 500);
-  }
-
-  const authorization = req.headers.get("Authorization");
-  if (!authorization?.startsWith("Bearer ")) return json({ error: "Authentication is required." }, 401);
-  const userClient = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: authorization } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: userResult, error: userError } = await userClient.auth.getUser();
-  if (userError || !userResult.user) return json({ error: "Your session is invalid or expired. Sign in again." }, 401);
-
+async function handleScan(
+  req: Request,
+  userId: string,
+  userClient: SupabaseClient,
+  admin: SupabaseClient,
+) {
   const payload = await req.json().catch(() => null);
   if (!isRecord(payload) || typeof payload.jobId !== "string" || payload.jobId.length > 80) {
     return json({ error: "A valid jobId is required." }, 400);
@@ -277,7 +262,7 @@ async function handleScan(req: Request) {
     .from("analysis_jobs")
     .select("*")
     .eq("id", payload.jobId)
-    .eq("user_id", userResult.user.id)
+    .eq("user_id", userId)
     .eq("job_type", "opening_scan")
     .maybeSingle();
   if (lookupError || !jobRow) return json({ error: "Opening scan job was not found for this account." }, 404);
@@ -291,7 +276,7 @@ async function handleScan(req: Request) {
 
   const { data: claimedData, error: claimError } = await admin.rpc("claim_opening_scan_job", {
     p_job_id: payload.jobId,
-    p_user_id: userResult.user.id,
+    p_user_id: userId,
     p_lease_seconds: 90,
   });
   if (claimError) return json({ error: "Could not claim this scan job: " + claimError.message }, 500);
@@ -491,8 +476,11 @@ async function handleScan(req: Request) {
   }
 }
 
-Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+Deno.serve(withSupabase({ auth: "user" }, async (req, ctx) => {
   if (req.method !== "POST") return json({ error: "Use POST for opening scan jobs." }, 405);
-  return await handleScan(req);
-});
+  const userId = ctx.userClaims?.id;
+  if (typeof userId !== "string" || !userId) {
+    return json({ error: "A verified Supabase user session is required." }, 401);
+  }
+  return await handleScan(req, userId, ctx.supabase, ctx.supabaseAdmin);
+}));
