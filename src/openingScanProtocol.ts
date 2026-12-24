@@ -31,6 +31,8 @@ export type OpeningScanJob = {
   created_at: string;
   started_at: string | null;
   completed_at: string | null;
+  lease_until: string | null;
+  available_at: string;
 };
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
