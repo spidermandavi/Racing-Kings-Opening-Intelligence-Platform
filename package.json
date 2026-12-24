@@ -16,7 +16,8 @@
     "chessops": "^0.15.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "fairy-stockfish-nnue.wasm": "1.1.12"
+    "fairy-stockfish-nnue.wasm": "1.1.12",
+    "@supabase/supabase-js": "2.121.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
