@@ -130,7 +130,7 @@ The evaluation is the engine's variant-specific score scale; it must not be inte
 
 Completed analyses are cached in IndexedDB on the current browser/device. The cache key includes the Racing Kings board placement, side to move, engine identifier/version and analysis settings. FEN move counters are omitted from the position key; Racing Kings has no castling or en-passant rights. A cached result is labelled as cached and retains its original analysis timestamp/settings.
 
-Cache is device-local at this stage. It is not shared with other users and is not stored in Supabase until Phase 3.
+Cache is device-local at this stage. Phase 3 can additionally save completed analyses to a signed-in user's private Supabase account.
 
 ### Tests
 
@@ -150,9 +150,82 @@ The Fairy-Stockfish WASM package and `chessops` are GPL-3.0 or later. Their copy
 This is a static Vite application and can be deployed to Vercel, Netlify or another static host. The production output directory is `dist/`. Engine WASM assets are copied automatically during `npm run build`; ensure the hosting headers described above are active.
 
 
+## Phase 3 — Supabase persistence and accounts
+
+Phase 3 adds the Supabase client integration and migration. It is ready to connect to a **separate Supabase project dedicated to Opening Intelligence**; it has not been applied to any live database.
+
+### Included
+
+- Supabase email/password sign-up, sign-in, session restore and sign-out.
+- Profiles created on first successful sign-in; profiles are private by default.
+- Cloud saved-position sync with owner-scoped list, save and delete.
+- Optional cloud storage of position-specific Lichess Explorer snapshots.
+- Private Fairy-Stockfish analysis saving, with an explicit checkbox to publish an analysis.
+- Repertoire creation, private/public visibility, current-position insertion, position listing and deletion.
+- Analysis-job records for future resumable opening scans and PGN imports.
+- SQL migration at \`supabase/migrations/20261224120000_opening_intelligence.sql\`.
+- Row Level Security on every public table. Personal rows are owner-scoped; sharing requires an explicit \`is_public = true\`. The browser never receives a service-role or secret key.
+
+### Connect a new Supabase project
+
+The only Supabase project currently visible to the connected account is named \`racing-kings-titles-supabase\`, is inactive, and is associated with the separate Racing Kings Titles system. It was intentionally not reused. Create or select a **dedicated Opening Intelligence project** in the Supabase Dashboard before applying this migration.
+
+In the project dashboard, copy the Project URL and publishable key from **Connect**. Do not copy a secret/service-role key into this frontend.
+
+For local development, create \`.env.local\` (it is git-ignored) with:
+
+\`\`\`dotenv
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_KEY
+\`\`\`
+
+You can start from \`.env.example\`. Then run:
+
+\`\`\`bash
+npm install
+npm run dev
+\`\`\`
+
+For Vercel, add the same two variables in the project's Environment Variables settings and redeploy. For GitHub Pages, add repository **Actions variables** named \`VITE_SUPABASE_URL\` and \`VITE_SUPABASE_PUBLISHABLE_KEY\`; the Pages workflow passes them to Vite at build time. They are browser-visible project configuration, not secrets. Keep actual Supabase secrets out of \`VITE_*\` variables.
+
+### Apply the database migration
+
+The migration is committed but is **not applied**. After creating the dedicated project:
+
+1. Install the current Supabase CLI and authenticate with \`supabase login\`.
+2. From the repository root, link the new project: \`supabase link YOUR_PROJECT_REF\`.
+3. Review the hosted change first: \`supabase db push --dry-run --remote\`.
+4. Only after reviewing the diff, apply it with \`supabase db push --remote --yes\`.
+
+CLI v3 targets the local stack by default, asks for explicit confirmation for hosted writes, and requires \`--yes\` for unattended or agent-run hosted changes. The command above targets the linked project only because \`--remote\` is explicit. Never link the inactive titles project for this migration.
+
+After the migration is applied, check **Project Settings → API → Exposed schemas** includes \`public\`. The migration includes explicit table grants as well as RLS policies; both are needed for Data API access. Configure Auth's **Site URL** and allowed redirect URLs for your exact deployment and local development URL. Enable email/password sign-in in **Authentication → Providers → Email**.
+
+### Security model
+
+- Anonymous visitors can read only explicitly public profiles, research positions, engine analyses, findings and repertoires, plus public Lichess snapshots.
+- Authenticated users can read/update/delete only their own private rows (or rows explicitly shared with them via the public flag).
+- Saved positions and analysis jobs are private to the owner.
+- Engine analysis sharing is opt-in in the analysis panel.
+- Public-facing grants omit owner identifiers where they are not needed.
+- No client-side service-role key, secret key, admin action or automatic account privilege escalation is present.
+
+The schema contains \`analysis_jobs\` and \`opening_findings\` to support the next research phases, but Phase 3 does not yet execute opening scans in the background or generate JSON export bundles. Those remain Phase 4 and Phase 5 work.
+
+### Verification status
+
+GitHub Actions runs the unit tests and production build. The migration itself has not been executed against a live database because no active, dedicated Opening Intelligence Supabase project is connected yet. Test it on that new project before adding production users or research data.
+
+## Blank page / hosting
+
+A blank white page is not expected. The app previously used Vite's root-relative defaults, which can request JavaScript assets from the domain root instead of the GitHub Pages repository subpath. The Vite config now supports a \`VITE_BASE_PATH\`; the Pages workflow supplies the correct repository base path automatically. \`index.html\` also shows a startup card before React loads, and a React error boundary displays render-time errors instead of a blank screen.
+
+The GitHub Pages workflow is at \`.github/workflows/deploy-pages.yml\`. It builds the app with the right base path, runs tests, and deploys the \`dist/\` artifact. Confirm **Settings → Pages → Build and deployment → Source = GitHub Actions** if GitHub Pages is not yet enabled. The deploy job will report the actual published URL after the first successful deployment.
+
+The threaded Fairy-Stockfish WASM build still requires cross-origin isolation headers. GitHub Pages does not let repository owners set arbitrary response headers; use the configured Vercel or Netlify headers for full engine support. The static Opening Explorer can still render on GitHub Pages, but the engine may report that cross-origin isolation is unavailable there.
+
 ## Planned next phases
 
-- **Phase 3:** Supabase Auth, migrations, RLS policies, shared positions/statistics, analysis jobs and personal repertoires.
 - **Phase 4:** bounded, resumable opening scans processed by a dedicated worker rather than an unrestricted serverless function.
 - **Phase 5:** versioned JSON exports generated from stored findings and uploaded to Supabase Storage in batches.
 - **Phase 6:** incremental PGN import for custom rating bins, rating perspective, historical trends and opponent preparation.
