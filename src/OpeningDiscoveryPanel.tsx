@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { downloadScanExport, uploadScanExport } from './scanExport';
 import { RATING_GROUPS, SPEED_GROUPS } from './lichessExplorer';
 import {
   validateOpeningScanOptions,
@@ -57,6 +58,8 @@ function JobProgress({ job }: { job: OpeningScanJob }) {
 }
 
 export function OpeningDiscoveryPanel({ userId, rootFen }: Props) {
+  const [exportGames, setExportGames] = useState(0);
+  const [exportFrequency, setExportFrequency] = useState(0);
   const [expanded, setExpanded] = useState(true);
   const [form, setForm] = useState(INITIAL_FORM);
   const [jobs, setJobs] = useState<OpeningScanJob[]>([]);
@@ -149,6 +152,11 @@ export function OpeningDiscoveryPanel({ userId, rootFen }: Props) {
         latest = await getOpeningScanJob(userId, jobId);
         setJobs((current) => current.map((job) => job.id === jobId ? latest : job));
         await refreshFindings(jobId);
+        try {
+          await uploadScanExport(userId, latest);
+        } catch (reason) {
+          setError('Scan saved, but JSON upload failed: ' + (reason instanceof Error ? reason.message : String((reason as { message?: string })?.message ?? reason)));
+        }
         if (!response.hasMore || response.status === 'completed') {
           setNotice('Scan completed: ' + response.processedPositions.toLocaleString() + ' positions examined and ' + response.resultsCount.toLocaleString() + ' move findings stored.');
           break;
@@ -317,6 +325,14 @@ export function OpeningDiscoveryPanel({ userId, rootFen }: Props) {
                     <span className={'discovery-job-status ' + selectedJob.status}>{selectedJob.status}</span>
                   </div>
                   <JobProgress job={selectedJob} />
+                  <div className="discovery-controls">
+                    <label>Export minimum games <input type="number" min="0" value={exportGames} onChange={(e) => setExportGames(Math.max(0, Number(e.target.value)))} /></label>
+                    <label>Export minimum frequency (%) <input type="number" min="0" max="100" step="0.05" value={exportFrequency} onChange={(e) => setExportFrequency(Math.min(100, Math.max(0, Number(e.target.value))))} /></label>
+                    <button className="button secondary" disabled={running} onClick={() => {
+                      void downloadScanExport(selectedJob, { minGames: exportGames, minFrequency: exportFrequency })
+                        .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'JSON export failed.'));
+                    }}>Download filtered JSON</button>
+                  </div>
                   {selectedJob.error_message && <p className="discovery-muted">{selectedJob.error_message}</p>}
                   {leaseActive && selectedJob.lease_until && <p className="discovery-muted">A worker still owns this batch lease until {new Date(selectedJob.lease_until).toLocaleTimeString()}. Refresh after that time to resume safely.</p>}
                   {retryDelayed && selectedJob.available_at && <p className="discovery-muted">Lichess retry cooldown. Resume after {new Date(selectedJob.available_at).toLocaleTimeString()}.</p>}
