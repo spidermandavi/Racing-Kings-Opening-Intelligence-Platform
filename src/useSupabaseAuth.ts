@@ -73,7 +73,7 @@ export function useSupabaseAuth(): SupabaseAuthState {
 
   async function signUp(email: string, password: string): Promise<{ error: string | null; confirmationRequired: boolean }> {
     if (!supabase) return { error: 'Supabase is not configured for this deployment.', confirmationRequired: false };
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
     if (error) return { error: error.message, confirmationRequired: false };
     if (data.user && data.session) await ensureProfile(data.user);
     return { error: null, confirmationRequired: !data.session };
