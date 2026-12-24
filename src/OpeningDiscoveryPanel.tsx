@@ -215,9 +215,23 @@ export function OpeningDiscoveryPanel({ userId, rootFen }: Props) {
     }
   }
 
-  const canResume = selectedJob && (selectedJob.status === 'queued' || (
-    selectedJob.status === 'running' && !running
-  ));
+  const nowMs = Date.now();
+  const leaseActive = Boolean(
+    selectedJob?.status === 'running' &&
+    selectedJob.lease_until &&
+    Date.parse(selectedJob.lease_until) > nowMs
+  );
+  const retryDelayed = Boolean(
+    selectedJob?.status === 'queued' &&
+    selectedJob.available_at &&
+    Date.parse(selectedJob.available_at) > nowMs
+  );
+  const canResume = Boolean(
+    selectedJob &&
+    (selectedJob.status === 'queued' || selectedJob.status === 'running') &&
+    !leaseActive &&
+    !retryDelayed
+  );
 
   return (
     <section className="panel discovery-panel">
@@ -304,6 +318,8 @@ export function OpeningDiscoveryPanel({ userId, rootFen }: Props) {
                   </div>
                   <JobProgress job={selectedJob} />
                   {selectedJob.error_message && <p className="discovery-muted">{selectedJob.error_message}</p>}
+                  {leaseActive && selectedJob.lease_until && <p className="discovery-muted">A worker still owns this batch lease until {new Date(selectedJob.lease_until).toLocaleTimeString()}. Refresh after that time to resume safely.</p>}
+                  {retryDelayed && selectedJob.available_at && <p className="discovery-muted">Lichess retry cooldown. Resume after {new Date(selectedJob.available_at).toLocaleTimeString()}.</p>}
                   <div className="discovery-controls">
                     {canResume && <button className="button primary" disabled={running} onClick={() => void runBatches(selectedJob.id)}>{running ? 'Scanning…' : selectedJob.processed_positions ? 'Continue scan' : 'Run scan'}</button>}
                     {(selectedJob.status === 'queued' || selectedJob.status === 'running') && <button className="button secondary" disabled={running || cancelling} onClick={() => void cancelSelected()}>{cancelling ? 'Cancelling…' : 'Cancel job'}</button>}
