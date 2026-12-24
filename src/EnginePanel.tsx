@@ -72,7 +72,7 @@ export function EnginePanel({ position, disabled = false, onPlayMove }: Props) {
     setSettings((current) => ({ ...current, [key]: value }));
   }
 
-  async function analyse() {
+  async function analyse(bypassCache = false) {
     const currentRun = ++runId.current;
     setStatus('loading');
     setError('');
@@ -83,7 +83,7 @@ export function EnginePanel({ position, disabled = false, onPlayMove }: Props) {
         if (runId.current !== currentRun) return;
         setLines(sortPvLines(nextLines));
         setStatus('analysing');
-      });
+      }, bypassCache);
       if (runId.current !== currentRun) return;
       setAnalysis(result);
       setLines(sortPvLines(result.lines));
@@ -157,7 +157,7 @@ export function EnginePanel({ position, disabled = false, onPlayMove }: Props) {
       )}
 
       <div className="engine-run-row">
-        <button className="button primary run-engine" disabled={disabled || status === 'loading' || status === 'analysing' || status === 'stopping'} onClick={() => void analyse()}>
+        <button className="button primary run-engine" disabled={disabled || status === 'loading' || status === 'analysing' || status === 'stopping'} onClick={() => void analyse(Boolean(analysis))}>
           {analysis ? 'Reanalyse position' : 'Analyse position'}
         </button>
         <button className="button secondary" disabled={status !== 'loading' && status !== 'analysing'} onClick={stop}>Stop</button>
