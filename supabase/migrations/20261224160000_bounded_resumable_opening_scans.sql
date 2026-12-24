@@ -9,7 +9,21 @@ alter table public.analysis_jobs
   add column if not exists lease_until timestamptz,
   add column if not exists processed_positions integer not null default 0,
   add column if not exists max_positions integer not null default 100,
-  add column if not exists failure_count integer not null default 0;
+  add column if not exists failure_count integer not null default 0,
+  add column if not exists available_at timestamptz not null default now();
+
+alter table public.opening_findings
+  add column if not exists job_id uuid references public.analysis_jobs (id) on delete set null,
+  add column if not exists line_uci text[] not null default '{}';
+
+create index if not exists opening_findings_job_idx
+  on public.opening_findings (job_id, games desc)
+  where job_id is not null;
+
+-- Findings are written only by trusted ingestion workers. Browser users may read
+-- their own rows but cannot invent or edit the statistics used by discovery.
+revoke insert, update, delete on public.opening_findings from authenticated;
+grant select on public.opening_findings to authenticated;
 
 alter table public.analysis_jobs
   drop constraint if exists analysis_jobs_processed_positions_check,
@@ -46,18 +60,23 @@ begin
     status = 'running',
     lease_token = pg_catalog.gen_random_uuid(),
     lease_until = pg_catalog.now()
-      + pg_catalog.make_interval(secs => pg_catalog.least(
-          pg_catalog.greatest(pg_catalog.coalesce(p_lease_seconds, 45), 15),
-          120
-        )),
+      + pg_catalog.make_interval(secs => case
+          when p_lease_seconds is null then 90
+          when p_lease_seconds < 15 then 15
+          when p_lease_seconds > 120 then 120
+          else p_lease_seconds
+        end),
     started_at = pg_catalog.coalesce(job.started_at, pg_catalog.now()),
     error_message = null,
     updated_at = pg_catalog.now()
   where job.id = p_job_id
     and job.user_id = p_user_id
     and job.job_type = 'opening_scan'
-    and job.status in ('queued', 'running')
-    and (job.lease_until is null or job.lease_until < pg_catalog.now())
+    and (
+      (job.status = 'queued' and job.available_at <= pg_catalog.now())
+      or
+      (job.status = 'running' and job.lease_until < pg_catalog.now())
+    )
   returning job.*;
 end;
 $$;
