@@ -60,7 +60,6 @@ function App() {
   const targets = selected ? getLegalDestinations(position, selected) : [];
   const outcome = position.outcome();
   const gamesAtPosition = data ? gameCount(data) : 0;
-  const playedPath = history.slice(1, historyIndex);
   const moveSequence = history.slice(1, historyIndex + 1).map((step) => step.uci).join(' ');
   const lichessUrl = `https://lichess.org/analysis/racingKings/${fen.replaceAll(' ', '_')}`;
 
@@ -307,15 +306,11 @@ function App() {
               <div className="subheading-row"><h3>Move history</h3><span>{historyIndex} / {history.length - 1} plies</span></div>
               <div className="move-list">
                 <button className={historyIndex === 0 ? 'move-token current' : 'move-token'} onClick={() => goTo(0)}>Start</button>
-                {playedPath.map((step, index) => {
+                {history.slice(1, historyIndex + 1).map((step, index) => {
                   const at = index + 1;
                   return <button key={`${step.uci}-${at}`} className={historyIndex === at ? 'move-token current' : 'move-token'}
                     onClick={() => goTo(at)}>{Math.ceil(at / 2)}{at % 2 ? '.' : '...'} {step.san}</button>;
                 })}
-                {historyIndex > 0 && historyIndex === history.length - 1 && (() => {
-                  const step = history[historyIndex];
-                  return <button className="move-token current" onClick={() => goTo(historyIndex)}>{Math.ceil(historyIndex / 2)}{historyIndex % 2 ? '.' : '...'} {step.san}</button>;
-                })()}
               </div>
             </div>
           </section>
