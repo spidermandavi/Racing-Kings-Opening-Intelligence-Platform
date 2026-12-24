@@ -1,6 +1,6 @@
 {
   "$schema": "https://supabase.com/schemas/config/v1.json",
-  "project_id": "racing-kings-opening-intelligence",
+  "project_id": "fxjkrrybzhriytyoxdfn",
   "functions": {
     "opening-scan-worker": {
       "verify_jwt": true
