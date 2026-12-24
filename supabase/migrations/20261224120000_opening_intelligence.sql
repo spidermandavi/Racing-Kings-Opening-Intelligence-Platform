@@ -243,7 +243,6 @@ grant select, insert, update, delete on public.research_positions to authenticat
 grant select (id, position_key, filter_key, filters, explorer_payload, fetched_at, expires_at)
   on public.position_snapshots to anon;
 grant select on public.position_snapshots to authenticated;
-grant insert on public.position_snapshots to authenticated;
 
 grant select (id, position_key, fen, side_to_move, engine_name, engine_version, settings,
   settings_key, score_type, score_white, best_move_uci, principal_variations,
@@ -321,9 +320,6 @@ for delete to authenticated using (created_by = (select auth.uid()));
 drop policy if exists position_snapshots_public_select on public.position_snapshots;
 create policy position_snapshots_public_select on public.position_snapshots
 for select to anon, authenticated using (true);
-drop policy if exists position_snapshots_authenticated_insert on public.position_snapshots;
-create policy position_snapshots_authenticated_insert on public.position_snapshots
-for insert to authenticated with check (true);
 
 -- Engine analyses are private unless the owner explicitly shares them.
 drop policy if exists engine_analyses_public_select on public.engine_analyses;
