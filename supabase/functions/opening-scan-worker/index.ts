@@ -88,6 +88,7 @@ function validateOptions(value: unknown): ScanOptions {
   if (whiteKings !== 1 || blackKings !== 1) {
     throw new Error("A Racing Kings position must contain exactly one king per side.");
   }
+  if (position.value.outcome()) throw new Error("The starting Racing Kings position is already finished.");
 
   const ratingValue = value.rating;
   const validRatings = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
