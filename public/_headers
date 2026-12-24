@@ -1,0 +1,13 @@
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+
+/engine/stockfish.wasm
+  Content-Type: application/wasm
+  Cache-Control: public, max-age=31536000, immutable
+
+/engine/stockfish.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/engine/stockfish.worker.js
+  Cache-Control: public, max-age=31536000, immutable
