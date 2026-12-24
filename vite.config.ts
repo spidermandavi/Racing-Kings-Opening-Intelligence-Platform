@@ -8,6 +8,9 @@ const isolationHeaders = {
 
 export default defineConfig({
   plugins: [react()],
+  // GitHub Pages hosts this project beneath /<repository-name>/ rather than /.
+  // Vercel and local preview use the normal root path unless explicitly overridden.
+  base: process.env.VITE_BASE_PATH || '/',
   server: { headers: isolationHeaders },
   preview: { headers: isolationHeaders },
 });
