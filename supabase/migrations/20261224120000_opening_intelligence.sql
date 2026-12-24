@@ -16,6 +16,7 @@ end;
 $$;
 
 revoke all on function public.set_updated_at() from public;
+grant execute on function public.set_updated_at() to authenticated;
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
