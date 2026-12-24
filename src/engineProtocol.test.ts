@@ -32,7 +32,7 @@ describe('Fairy-Stockfish UCI score normalization', () => {
 
 describe('engine score presentation', () => {
   it('formats the normalized evaluation consistently', () => {
-    expect(formatEngineScore({ kind: 'cp', whiteValue: 125 })).toBe('+1.25 engine cp');
+    expect(formatEngineScore({ kind: 'cp', whiteValue: 125 })).toBe('+1.25');
     expect(formatEngineScore({ kind: 'cp', whiteValue: -50 })).toBe('−0.50');
     expect(formatEngineScore({ kind: 'mate', whiteValue: 3 })).toBe('White mates in 3');
     expect(formatEngineScore({ kind: 'mate', whiteValue: -2 })).toBe('Black mates in 2');
