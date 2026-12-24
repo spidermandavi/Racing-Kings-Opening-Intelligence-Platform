@@ -4,3 +4,10 @@ dist/
 .env.*
 !.env.example
 .DS_Store
+
+# Generated Fairy-Stockfish distribution assets (copied from npm during dev/build)
+/public/engine/stockfish.js
+/public/engine/stockfish.wasm
+/public/engine/stockfish.worker.js
+/public/engine/AUTHORS
+/public/engine/Copying.txt
