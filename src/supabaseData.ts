@@ -256,7 +256,7 @@ export async function createOpeningScanJob(
       failure_count: 0,
       available_at: new Date().toISOString(),
     })
-    .select('id,status,progress_percent,processed_positions,results_count,max_positions,request,error_message,created_at,started_at,completed_at')
+    .select('id,status,progress_percent,processed_positions,results_count,max_positions,request,error_message,created_at,started_at,completed_at,lease_until,available_at')
     .single();
   if (error) throw error;
   return data as OpeningScanJob;
