@@ -159,7 +159,7 @@ Phase 3 adds the Supabase client integration and migration. It is ready to conne
 - Supabase email/password sign-up, sign-in, session restore and sign-out.
 - Profiles created on first successful sign-in; profiles are private by default.
 - Cloud saved-position sync with owner-scoped list, save and delete.
-- Optional cloud storage of position-specific Lichess Explorer snapshots.
+- Read-only shared Lichess snapshot table reserved for trusted ingestion; browser users cannot write or alter public Explorer statistics.
 - Private Fairy-Stockfish analysis saving, with an explicit checkbox to publish an analysis.
 - Repertoire creation, private/public visibility, current-position insertion, position listing and deletion.
 - Analysis-job records for future resumable opening scans and PGN imports.
