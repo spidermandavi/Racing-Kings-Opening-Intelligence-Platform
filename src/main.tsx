@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { EnginePanel } from './EnginePanel';
 import {
   DEFAULT_FILTERS, RATING_GROUPS, SPEED_GROUPS,
   expectedScore, fetchExplorer, gameCount, percentage,
@@ -217,7 +218,7 @@ function App() {
     <div className="app-shell">
       <header className="topbar">
         <a className="brand" href="#top"><span className="brand-mark">RK</span><span>Opening Intelligence</span></a>
-        <div className="topbar-state"><i /> Phase 1 · Opening Explorer</div>
+        <div className="topbar-state"><i /> Phase 2 · Engine Analysis</div>
       </header>
 
       <main id="top" className="page-content">
@@ -229,7 +230,7 @@ function App() {
           </div>
           <div className="heading-actions">
             <button className="button secondary" onClick={savePosition}>Save position</button>
-            <button className="button primary" disabled title="Fairy-Stockfish is planned for Phase 2">Engine analysis · Phase 2</button>
+            <button className="button primary" onClick={() => document.getElementById('engine-analysis')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>Open engine analysis ↓</button>
           </div>
         </div>
 
@@ -361,9 +362,10 @@ function App() {
               {loadedAt && <p className="freshness">Retrieved {new Date(loadedAt).toLocaleString()} · In-memory cache: 5 minutes</p>}
               {gamesAtPosition === 0 && <div className="empty">No games are recorded for this filter combination. This is not a 0% win rate.</div>}
             </>}
-            <div className="engine-note"><div><strong>Engine evaluations</strong><span>Unavailable in Phase 1. Fairy-Stockfish integration is planned for Phase 2.</span></div><b>PHASE 2</b></div>
           </section>
         </div>
+
+        <EnginePanel position={position} disabled={Boolean(outcome)} onPlayMove={playMove} />
 
         <section className="panel saved-panel">
           <button className="saved-toggle" onClick={() => setShowSaved((value) => !value)} aria-expanded={showSaved}>
