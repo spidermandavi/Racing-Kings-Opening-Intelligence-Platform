@@ -71,7 +71,7 @@ begin
           when p_lease_seconds > 120 then 120
           else p_lease_seconds
         end),
-    started_at = pg_catalog.coalesce(job.started_at, pg_catalog.now()),
+    started_at = case when job.started_at is null then pg_catalog.now() else job.started_at end,
     error_message = null,
     updated_at = pg_catalog.now()
   where job.id = p_job_id
@@ -80,7 +80,7 @@ begin
     and (
       (job.status = 'queued' and job.available_at <= pg_catalog.now())
       or
-      (job.status = 'running' and job.lease_until < pg_catalog.now())
+      (job.status = 'running' and (job.lease_until is null or job.lease_until < pg_catalog.now()))
     )
   returning job.*;
 end;
