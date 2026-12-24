@@ -224,9 +224,47 @@ The GitHub Pages workflow is at \`.github/workflows/deploy-pages.yml\`. It build
 
 The threaded Fairy-Stockfish WASM build still requires cross-origin isolation headers. GitHub Pages does not let repository owners set arbitrary response headers; use the configured Vercel or Netlify headers for full engine support. The static Opening Explorer can still render on GitHub Pages, but the engine may report that cross-origin isolation is unavailable there.
 
+## Phase 4 — bounded, resumable opening discovery
+
+Phase 4 adds a database-backed breadth-first scan of actual Lichess Racing Kings Explorer positions, with hard budgets and durable checkpoints.
+
+### How the scanner works
+
+- Start from the current Racing Kings FEN on the board.
+- Apply one rating bucket, one time-control group, and an optional month range to every Explorer lookup.
+- Filter moves by minimum game count and frequency.
+- Expand a balanced selection of common moves and less-frequent played alternatives.
+- Save each finding with its FEN, full UCI path from the starting position, move, game counts, frequency, expected scores, and filter signature.
+- Deduplicate visited positions by board placement and side to move, so transpositions do not create an endless scan.
+- Keep the frontier, visited positions, progress counters and findings in Postgres.
+
+### Safety and resource limits
+
+- Each Edge Function invocation processes at most 3 positions or roughly 22 seconds.
+- The interface runs up to 5 batches per session, then offers a Continue action.
+- A worker claims a job with an atomic 90-second lease. If a browser closes or a worker crashes, the lease expires and the saved cursor can be resumed.
+- Failed batches roll the cursor back; finding upserts are idempotent.
+- Lichess rate limits schedule the next retry through \`available_at\`, instead of spinning.
+- A scan is capped at 500 positions, 16 plies, and 8 branches per position.
+- Findings are written only by the trusted Edge Function. Browser users can read their own findings but cannot alter the move statistics used by the discovery engine.
+- The Edge Function uses Supabase's \`@supabase/server\` \`withSupabase({ auth: "user" })\` wrapper and checks job ownership before privileged updates. The secret key never enters the browser.
+
+The scanner is deliberately bounded. It does not run an unbounded crawl or keep a serverless invocation open for the entire research session.
+
+### Files
+
+- Protocol and validation: \`src/openingScanProtocol.ts\`
+- Scanner UI: \`src/OpeningDiscoveryPanel.tsx\`
+- Browser job/data API: \`src/supabaseData.ts\`
+- Durable queue/lease schema: \`supabase/migrations/20261224160000_bounded_resumable_opening_scans.sql\`
+- Edge worker: \`supabase/functions/opening-scan-worker/index.ts\`
+
+### Activation status
+
+The worker and migration are committed, but the Edge Function and Phase 3/4 migrations have not yet been deployed to the newly created Supabase project. The connected Supabase integration currently denies access to project ref \`fxjkrrybzhriytyoxdfn\`; do not run the migrations against the separate Titles project. Once the new project is authorized in the Supabase connector, apply both migrations in timestamp order, deploy \`opening-scan-worker\` with JWT verification enabled, and add the project URL and publishable key to the GitHub Pages Actions variables.
+
 ## Planned next phases
 
-- **Phase 4:** bounded, resumable opening scans processed by a dedicated worker rather than an unrestricted serverless function.
 - **Phase 5:** versioned JSON exports generated from stored findings and uploaded to Supabase Storage in batches.
 - **Phase 6:** incremental PGN import for custom rating bins, rating perspective, historical trends and opponent preparation.
 
