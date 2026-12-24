@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EnginePanel } from './EnginePanel';
+import { AppErrorBoundary } from './AppErrorBoundary';
 import {
   DEFAULT_FILTERS, RATING_GROUPS, SPEED_GROUPS,
   expectedScore, fetchExplorer, gameCount, percentage,
@@ -386,4 +387,6 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+const rootElement = document.getElementById('root');
+if (!rootElement) throw new Error('The application root element is missing from index.html.');
+createRoot(rootElement).render(<AppErrorBoundary><App /></AppErrorBoundary>);
